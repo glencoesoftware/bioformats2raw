@@ -224,6 +224,18 @@ specification but may be suitable for other applications.
 Specifies the version of the [OME-Zarr specification](https://ngff.openmicroscopy.org/specifications/index.html)
 that should be used while writing Zarr. Current supported values are 0.4 and 0.5.
 
+#### --compact
+
+Omits dimensions of length one from the output arrays and their axis metadata.
+For example, when there is one channel and no Z downsampling, the singleton C
+and Z axes are omitted from a single-plane series. Metadata associated only with
+an omitted axis, such as its physical scale, is also omitted. Keep the default
+when downstream tools expect fixed axis positions or need that metadata.
+
+Z is kept when Z downsampling is enabled so that the same axes are available at
+all pyramid levels. If compacting would leave fewer than two spatial axes,
+conversion fails. Omit `--compact` in that case.
+
 #### --pyramid-name
 
 Specifies a subdirectory of the output directory where Zarr data should be written.
