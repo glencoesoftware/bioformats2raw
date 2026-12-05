@@ -227,9 +227,9 @@ that should be used while writing Zarr. Current supported values are 0.4 and 0.5
 #### --compact
 
 Omits dimensions of length one from the output arrays and their axis metadata.
-For example, when there is one channel and no Z downsampling, the singleton C
-and Z axes are omitted from a single-plane series. Metadata associated only with
-an omitted axis, such as its physical scale, is also omitted. Keep the default
+For example, a single-channel, single-plane series at one time point usually
+has singleton C, Z, and T axes. Metadata associated only with an omitted axis,
+such as its physical scale or orientation, is also omitted. Keep the default
 when downstream tools expect fixed axis positions or need that metadata.
 
 Z is kept when Z downsampling is enabled so that the same axes are available at
