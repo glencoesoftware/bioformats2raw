@@ -1301,6 +1301,89 @@ public class ZarrTest extends AbstractZarrTest {
   }
 
   /**
+   * Convert a subset of a plate.
+   * The output should be compliant with OME Zarr HCS.
+   */
+  @Test
+  public void testHCSSubset() throws Exception {
+    input = fake(
+      "plates", "1", "plateAcqs", "1",
+      "plateRows", "8", "plateCols", "12", "fields", "3");
+    // pick 2 non-adjacent wells, A2 and C4
+    assertTool("--series", "3,4,5,81,82,83");
+
+    Group z = Group.open(store.resolve());
+
+    String[] wellPaths = new String[] {"A/2/", "C/4/"};
+    int rowCount = 8;
+    int colCount = 12;
+    int fieldCount = 3;
+
+    Group omeGroup = Group.open(store.resolve("OME"));
+    List<String> groupMap =
+      (List<String>) omeGroup.metadata().attributes().get("series");
+    assertEquals(groupMap.size(), 6);
+
+    int index = 0;
+    for (String wellPath : wellPaths) {
+      for (int f=0; f<fieldCount; f++) {
+        assertEquals(groupMap.get(index++), wellPath + f);
+      }
+    }
+
+    Map<String, List<String>> plateMap = new HashMap<String, List<String>>();
+    plateMap.put("A", Arrays.asList("2"));
+    plateMap.put("C", Arrays.asList("4"));
+    checkPlateGroupLayout(output, rowCount, colCount,
+      plateMap, fieldCount, 512, 512);
+
+    // check plate/well level metadata
+    Attributes plate = z.metadata().attributes().getAttributes("plate");
+
+    assertEquals(fieldCount, ((Number) plate.get("field_count")).intValue());
+    assertEquals(getNGFFVersion(), plate.get("version"));
+
+    List<Map<String, Object>> acquisitions =
+      (List<Map<String, Object>>) plate.get("acquisitions");
+    List<Map<String, Object>> rows =
+      (List<Map<String, Object>>) plate.get("rows");
+    List<Map<String, Object>> columns =
+      (List<Map<String, Object>>) plate.get("columns");
+    List<Map<String, Object>> wells =
+      (List<Map<String, Object>>) plate.get("wells");
+
+    assertEquals(1, acquisitions.size());
+    assertEquals(0, acquisitions.get(0).get("id"));
+
+    // make sure the original plate dimensions are captured
+    assertEquals(rows.size(), rowCount);
+    assertEquals(columns.size(), colCount);
+
+    // but only the selected number of wells have data
+    assertEquals(2, wells.size());
+    assertEquals("A/2", wells.get(0).get("path"));
+    assertEquals("C/4", wells.get(1).get("path"));
+
+    // check well metadata
+
+    Map<Integer, Integer> wellAcquisitions =
+        new HashMap<Integer, Integer>();
+    for (int f=0; f<fieldCount; f++) {
+      wellAcquisitions.put(f, 0);
+    }
+
+    Group a2 = Group.open(store.resolve("A", "2"));
+    checkWell(a2, fieldCount, wellAcquisitions);
+    Group c4 = Group.open(store.resolve("C", "4"));
+    checkWell(c4, fieldCount, wellAcquisitions);
+
+    // check OME metadata
+    OME ome = getOMEMetadata();
+    assertEquals(1, ome.sizeOfPlateList());
+    assertEquals(6, ome.sizeOfImageList());
+  }
+
+  /**
    * Check for OMERO rendering metadata.
    */
   @Test

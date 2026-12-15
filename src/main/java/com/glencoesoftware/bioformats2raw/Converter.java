@@ -76,6 +76,8 @@ import ome.xml.model.LightPath;
 import ome.xml.model.LightSource;
 import ome.xml.model.LightSourceSettings;
 import ome.xml.model.TransmittanceRange;
+import ome.xml.model.Well;
+import ome.xml.model.WellSample;
 import ome.xml.model.enums.DimensionOrder;
 import ome.xml.model.enums.EnumerationException;
 import ome.xml.model.enums.UnitsLength;
@@ -1631,7 +1633,16 @@ public class Converter implements Callable<Integer> {
           }
 
           for (int i=0; i<toRemove; i++) {
-            root.removeImage(root.getImage(0));
+            Image img = root.getImage(0);
+            if (!seriesList.contains(i)) {
+              for (int ws=0; ws<img.sizeOfLinkedWellSampleList(); ws++) {
+                WellSample wellSample = img.getLinkedWellSample(ws);
+                wellSample.unlinkImage(img);
+                Well well = wellSample.getWell();
+                well.removeWellSample(wellSample);
+              }
+            }
+            root.removeImage(img);
           }
           meta.setRoot(root);
         }
@@ -1986,9 +1997,10 @@ public class Converter implements Callable<Integer> {
   private Object[] getScaleFormatStringArgs(
       Integer series, Integer resolution)
   {
+    int seriesIndex = seriesList.indexOf(series);
     List<Object> args = new ArrayList<Object>();
     if (!noHCS) {
-      HCSIndex index = hcsIndexes.get(series);
+      HCSIndex index = hcsIndexes.get(seriesIndex);
       args.add(index.getRowPath());
       args.add(index.getColumnPath());
       args.add(index.getFieldIndex());
@@ -1997,9 +2009,10 @@ public class Converter implements Callable<Integer> {
     else {
       // if a single series is written,
       // the output series index should always be 0
-      args.add(seriesList.indexOf(series));
+      args.add(seriesIndex);
       args.add(resolution);
       if (additionalScaleFormatStringArgs != null) {
+        // intentionally uses 'series'
         String[] row = additionalScaleFormatStringArgs.get(series);
         for (String arg : row) {
           args.add(arg);
